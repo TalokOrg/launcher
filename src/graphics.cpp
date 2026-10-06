@@ -116,7 +116,10 @@ static float GetWinPadding() { return 20_px; }
 
 void SetupWindow()
 {
-    float scaleFactor = ::GetSystemMetrics(SM_CYSCREEN) / 1080.f;
+    ::SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    int h = ::GetSystemMetrics(SM_CYSCREEN);
+    float scaleFactor = h / 1080.f;
     H = (int)(scaleFactor * H);
     W = (int)(scaleFactor * W);
 
@@ -264,7 +267,7 @@ static void DrawStepSpinner(Vector2 center, float spinnerRadius, Gui::Color colo
             dotPos.X = center.X + cosf(dotAngle) * spinnerRadius;
             dotPos.Y = center.Y + sinf(dotAngle) * spinnerRadius;
 
-            Gui::DrawCircle(dotPos, 2.0f, {.FillColor = colorHEX});
+            Gui::DrawCircle(dotPos, 2_px, {.FillColor = colorHEX});
         }
     }
 }
