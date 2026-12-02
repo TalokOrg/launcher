@@ -10,6 +10,8 @@ X(LocKey_Mods, L"Game mods", L"Игровые модификации", L"游戏�
 X(LocKey_NotRunning, L"Not running", L"Не запущена", L"未运行") \
 X(LocKey_Load, L"Load", L"Загрузить", L"加载") \
 X(LocKey_Loaded, L"Loaded", L"Загружено", L"已加载") \
+X(LocKey_Beta, L"BETA", L"БЕТА", L"测试版") \
+X(LocKey_Free, L"FREE", L"БЕСПЛАТНО", L"免费") \
 
 enum LocKey
 {

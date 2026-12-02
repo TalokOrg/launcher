@@ -44,7 +44,8 @@ namespace Hax::Gui
         ID3D11BlendState*       m_BlendState            = nullptr;
         ID3D11RasterizerState*  m_RasterizerState       = nullptr;
         ID3D11DepthStencilState* m_DepthStencilState    = nullptr;
-        ID3D11SamplerState*     m_Sampler               = nullptr;
+        ID3D11SamplerState*     m_FontSampler           = nullptr;
+        ID3D11SamplerState*     m_ImageSampler          = nullptr;
         ID3D11Buffer*           m_InstanceBuffer        = nullptr;
         size_t                  m_InstanceBufferSize    = 0;
     };
@@ -67,7 +68,7 @@ namespace Hax::Gui
         m_BlendState->Release();
         m_RasterizerState->Release();
         m_DepthStencilState->Release();
-        m_Sampler->Release();
+        m_FontSampler->Release();
         m_PixelShader->Release();
         m_VertexShader->Release();
         m_InputLayout->Release();
@@ -94,7 +95,7 @@ namespace Hax::Gui
             UINT                        StencilRef;
             ID3D11DepthStencilState*    DepthStencilState;
             ID3D11ShaderResourceView*   PSShaderResources[3];
-            ID3D11SamplerState*         PSSampler;
+            ID3D11SamplerState*         PSSamplers[2];
             ID3D11PixelShader*          PS;
             ID3D11VertexShader*         VS;
             ID3D11GeometryShader*       GS;
@@ -117,7 +118,7 @@ namespace Hax::Gui
         m_DeviceContext->OMGetBlendState(&old.BlendState, old.BlendFactor, &old.SampleMask);
         m_DeviceContext->OMGetDepthStencilState(&old.DepthStencilState, &old.StencilRef);
         m_DeviceContext->PSGetShaderResources(0, 3, old.PSShaderResources);
-        m_DeviceContext->PSGetSamplers(0, 1, &old.PSSampler);
+        m_DeviceContext->PSGetSamplers(0, 2, old.PSSamplers);
 
         UINT numInstances = 0;
         m_DeviceContext->PSGetShader(&old.PS, nullptr, &numInstances); HAX_ASSERT(numInstances == 0);
@@ -145,7 +146,8 @@ namespace Hax::Gui
                                                                                             if (old.PSShaderResources[0]) old.PSShaderResources[0]->Release();
                                                                                             if (old.PSShaderResources[1]) old.PSShaderResources[1]->Release();
                                                                                             if (old.PSShaderResources[2]) old.PSShaderResources[2]->Release();
-        m_DeviceContext->PSSetSamplers(0, 1, &old.PSSampler);                               if (old.PSSampler) old.PSSampler->Release();
+        m_DeviceContext->PSSetSamplers(0, 2, old.PSSamplers);                               if (old.PSSamplers[0]) old.PSSamplers[0]->Release();
+                                                                                            if (old.PSSamplers[1]) old.PSSamplers[1]->Release();
         m_DeviceContext->PSSetShader(old.PS, nullptr, 0);                                   if (old.PS) old.PS->Release();
         m_DeviceContext->VSSetShader(old.VS, nullptr, 0);                                   if (old.VS) old.VS->Release();
         m_DeviceContext->VSSetConstantBuffers(0, 1, &old.VSConstantBuffer);                 if (old.VSConstantBuffer) old.VSConstantBuffer->Release();
@@ -419,10 +421,14 @@ namespace Hax::Gui
                 .MipLODBias = 0.0f,
                 .ComparisonFunc = D3D11_COMPARISON_ALWAYS,
                 .MinLOD = 0.0f,
-                .MaxLOD = 0.0f
+                .MaxLOD = D3D11_FLOAT32_MAX
             };
 
-            HRESULT res = m_Device->CreateSamplerState(&desc, &m_Sampler);
+            HRESULT res = m_Device->CreateSamplerState(&desc, &m_FontSampler);
+            HAX_PANIC(res == S_OK, g_Context->Logger, L"Unable to create sampler state: %08X", res);
+
+            desc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+            res = m_Device->CreateSamplerState(&desc, &m_ImageSampler);
             HAX_PANIC(res == S_OK, g_Context->Logger, L"Unable to create sampler state: %08X", res);
         }
     }
@@ -469,7 +475,7 @@ namespace Hax::Gui
         m_DeviceContext->VSSetShader(m_VertexShader, nullptr, 0);
         m_DeviceContext->VSSetConstantBuffers(0, 1, &m_MatrixContantBuffer);
         m_DeviceContext->PSSetShader(m_PixelShader, nullptr, 0);
-        m_DeviceContext->PSSetSamplers(0, 1, &m_Sampler);
+        m_DeviceContext->PSSetSamplers(0, 1, &m_FontSampler);
         m_DeviceContext->GSSetShader(nullptr, nullptr, 0);
         m_DeviceContext->HSSetShader(nullptr, nullptr, 0);
         m_DeviceContext->DSSetShader(nullptr, nullptr, 0);
@@ -971,7 +977,8 @@ float4 shaderLine(PS_INPUT input)
     return finalColor;
 }
 
-sampler sampler0 : register(s0);
+sampler fontSampler : register(s0);
+sampler imgSampler : register(s1);
 Texture2D texture0 : register(t0);
 Texture2DArray fontTexture : register(t1);
 Texture2D atlasTexture : register(t2);
@@ -989,7 +996,7 @@ float4 shaderImage(PS_INPUT input)
     correctedUV.y = 1.0f - correctedUV.y; 
 
     // Выборка оригинального цвета из Unity-текстуры
-    float4 src = texture0.Sample(sampler0, correctedUV);
+    float4 src = texture0.Sample(imgSampler, correctedUV);
     
     // 2. ИСПРАВЛЕНИЕ ТЕМНОТЫ (Гамма-коррекция 2.2)
     // Возводим исходные RGB пиксели в степень 1/2.2 ДО применения альфы
@@ -1024,7 +1031,7 @@ float4 shaderMsdfGlyph(PS_INPUT input)
     float outlineFactor = 0.2 * step(0.01, input.param14); 
     float4 strokeColor = input.color2;
 
-    float3 msd = fontTexture.Sample(sampler0, uv).rgb; 
+    float3 msd = fontTexture.Sample(fontSampler, uv).rgb; 
     float d_raw = max(min(msd.r, msd.g), min(max(msd.r, msd.g), msd.b));
     float d = d_raw + weight;
 
@@ -1047,7 +1054,7 @@ float4 shaderMsdfGlyph(PS_INPUT input)
 float4 shaderGlyph(PS_INPUT input) 
 {
     float2 uv = input.params58.xy;
-    float a = atlasTexture.Sample(sampler0, uv).r;
+    float a = atlasTexture.Sample(fontSampler, uv).r;
 
     float4 col = input.color1;
     col.a *= a;

@@ -22,6 +22,7 @@ struct CheatData
     std::wstring IconLink;
     std::wstring Tags;
     CheatState State;
+    bool Free, Beta;
 };
 
 inline std::vector<CheatData> g_Cheats;

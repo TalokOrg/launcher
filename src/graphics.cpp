@@ -11,6 +11,8 @@
 
 using namespace Hax;
 
+extern int VERSION;
+
 bool g_Running = true;
 static int H = 620, W = 850, X = 300, Y = 100;
 
@@ -66,6 +68,13 @@ static void BeginMenu(HWND hWnd)
 
 static void EndMenu_()
 {
+    Vector2 br = Gui::GetContainerBounds().Max;
+    Hax::WStringBuilder sb{};
+    sb.AppendF(L"v%d", VERSION);
+    Vector2 sz = Gui::CalcTextSize(g_Regular, sb.View(), 12_px);
+    br -= Vector2(20_px, 15_px) + sz;
+    Gui::DrawString(g_Regular, sb.View(), br, 12_px, {.Color = 0xC3C3C3A0});
+
     Gui::EndContainer();
 }
 
@@ -163,11 +172,11 @@ static void DrawHeader()
     Vector2 txtSize = Gui::CalcTextSize(g_Regular, g_LocDict[g_Lang][LocKey_List], fontH);
     Gui::DrawString(g_Regular, g_LocDict[g_Lang][LocKey_List], pos, fontH, {.Color = g_FontCol});
 
-    pos.Y += txtSize.Y;
-    Gui::DrawLine(pos, pos + Vector2(txtSize.X), {.FillColor = g_FontCol, .Th = 1_px});
+    /*Vector2 cpy = pos;
+    cpy.Y = Round(bnds.Max.Y - 1_px);
+    Gui::DrawLine(cpy, cpy + Vector2(txtSize.X), {.FillColor = g_FontCol, .Th = 1.8_px});*/
 
     pos.X += txtSize.X + 32_px;
-    pos.Y -= txtSize.Y;
     txtSize = Gui::CalcTextSize(g_Regular, g_LocDict[g_Lang][LocKey_Site], fontH);
     auto res = Gui::Interact(Hash("SiteLink"), Rect::FromPosSize(pos, txtSize));
     Gui::DrawString(g_Regular, g_LocDict[g_Lang][LocKey_Site], pos, fontH, {.Color = res.Hovered ? g_FontCol : 0x717171FF});
@@ -272,6 +281,20 @@ static void DrawStepSpinner(Vector2 center, float spinnerRadius, Gui::Color colo
     }
 }
 
+static Vector2 DrawTag(Vector2 pos, WStringView text, Gui::Color bg, Gui::Color fg)
+{
+    const float gap = 5_px;
+    const Vector2 pd = {6_px, 2_px};
+    Vector2 sz = Gui::CalcTextSize(g_Regular, text, 11_px);
+
+    Vector2 b = pos + sz + pd * 2.f; b.Y += 1_px;
+    Gui::DrawRect(pos, b, {.FillColor = bg, .Rounding = 4_px});
+
+    Gui::DrawString(g_Regular, text, pos + pd, 11_px, {.Color = fg});
+    pos.X = b.X + gap;
+    return pos;
+}
+
 static void DrawCheat(CheatData& data, float w)
 {
     Rect bnds = Rect::FromPosSize(Gui::GetCursorPos(), Vector2(w, 220_px));
@@ -287,18 +310,20 @@ static void DrawCheat(CheatData& data, float w)
     Vector2 pos = bnds.Min;
     pos.X += pd;
     pos.Y += pd;
+    pos.Y += 1_px;
     if (data.Icon != -1)
         Gui::DrawImage(data.Icon, pos, pos + Vector2(iconSz, iconSz), {.R = 8_px});
 
+    pos.Y -= 1_px;
     pos.X += iconSz + 12_px;
-    pos.Y += 2_px;
     Gui::DrawString(g_SemiBold, data.GameName.c_str(), pos, 15_px, {.Color = g_FontCol});
 
-    pos.Y += 21_px;
-    Gui::DrawString(g_Regular, L"Steam", pos, 13_px, {.Color = 0x888888FF});
+    pos.Y += 24_px;
+    if (data.Free) pos = DrawTag(pos, g_LocDict[g_Lang][LocKey_Free], 0xE8F1F5FF, 0x2E657DFF);
+    if (data.Beta) pos = DrawTag(pos, g_LocDict[g_Lang][LocKey_Beta], 0xE8F5E9FF, 0x2E7D32FF);
 
     pos.X = bnds.Min.X + pd;
-    pos.Y = bnds.Min.Y + 72_px;
+    pos.Y = bnds.Min.Y + 74_px;
     Gui::DrawLine(pos, pos + Vector2(w - pd * 2.f, 0.f), {.FillColor = 0x4141411C, .Th = 1_px});
 
     float fontH = 13_px;
@@ -450,7 +475,7 @@ void RenderWindow()
             Gui::BeginContainer(HAX_LINE, {.W = Gui::GetContentRegionAvail().X, .H = Gui::GetContentRegionAvail().Y, .Clip = true, .ScrollY = true});
             {
                 Gui::BeginVertical();
-                Gui::Dummy({ 0.f, 10_px });
+                //Gui::Dummy({ 0.f, 10_px });
 
                 const float gap = 16_px;
                 const float cardW = (Gui::GetContentRegionAvail().X - pd * 2.f - gap * 2.f) / 3.f;
@@ -469,9 +494,11 @@ void RenderWindow()
                     Gui::Space(gap);
 
                     if (i % 3 == 2 || i + 1 == n)
+                    {
                         Gui::EndHorizontal();
+                        Gui::Dummy({ 0.f, 10_px });
+                    }
                 }
-                Gui::Dummy({ 0.f, 10_px });
                 Gui::EndVertical();
             }
             Gui::EndContainer();
